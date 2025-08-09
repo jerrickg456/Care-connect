@@ -20,10 +20,14 @@ const Login = () => {
   
   const from = location.state?.from?.pathname || '/dashboard';
 
+  // --- CORRECTED CODE ---
+  // The dependency array is now empty, so this effect only runs once
+  // when the component mounts, which is the intended behavior.
   useEffect(() => {
-    // Clear errors when component mounts or user starts typing
+    // Clear any previous errors when the login page loads
     clearError();
-  }, [clearError]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleChange = (e) => {
     const { name, value } = e.target;

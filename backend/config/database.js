@@ -1,18 +1,20 @@
+require('dotenv').config(); // ADD THIS LINE!
 const mysql = require('mysql2/promise');
 
 // Database configuration
 const dbConfig = {
   host: process.env.DB_HOST || 'localhost',
   user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
+  password: process.env.DB_PASSWORD || 'Sube@2005',
   database: process.env.DB_NAME || 'hospital_booking',
-  port: process.env.DB_PORT || 3306,
+  port: parseInt(process.env.DB_PORT) || 3306,
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
-  acquireTimeout: 60000,
-  timeout: 60000,
-  reconnect: true
+  // Remove these invalid options to fix the warnings:
+  // acquireTimeout: 60000,
+  // timeout: 60000,
+  // reconnect: true
 };
 
 // Create connection pool
@@ -21,23 +23,59 @@ const pool = mysql.createPool(dbConfig);
 // Test database connection
 async function testConnection() {
   try {
+    console.log('🔄 Testing database connection...');
+    console.log('Connecting to:', {
+      host: dbConfig.host,
+      user: dbConfig.user,
+      database: dbConfig.database,
+      port: dbConfig.port
+    });
+    
     const connection = await pool.getConnection();
+    
+    // Test a simple query
+    const [rows] = await connection.execute('SELECT 1 as test');
     console.log('✅ Database connected successfully');
+    
     connection.release();
     return true;
   } catch (error) {
     console.error('❌ Database connection failed:', error.message);
+    
+    // More specific error messages
+    if (error.code === 'ER_ACCESS_DENIED_ERROR') {
+      console.error('🔧 Access denied - check username and password');
+    } else if (error.code === 'ECONNREFUSED') {
+      console.error('🔧 Connection refused - is MySQL running?');
+    } else if (error.code === 'ER_BAD_DB_ERROR') {
+      console.error('🔧 Database does not exist');
+    }
+    
     return false;
   }
 }
 
 // Initialize database tables
 async function initializeTables() {
+  let connection;
   try {
-    const connection = await pool.getConnection();
+    // First, create a connection without specifying database to create the database
+    const tempConnection = await mysql.createConnection({
+      host: dbConfig.host,
+      user: dbConfig.user,
+      password: dbConfig.password,
+      port: dbConfig.port
+    });
+    
+    // Create database if it doesn't exist (use query instead of execute for DDL)
+    await tempConnection.query(`CREATE DATABASE IF NOT EXISTS \`${dbConfig.database}\``);
+    await tempConnection.end();
+    
+    // Now get connection from pool (which will use the database)
+    connection = await pool.getConnection();
     
     // Create users table
-    await connection.execute(`
+    await connection.query(`
       CREATE TABLE IF NOT EXISTS users (
         id INT AUTO_INCREMENT PRIMARY KEY,
         name VARCHAR(100) NOT NULL,
@@ -51,7 +89,7 @@ async function initializeTables() {
     `);
 
     // Create appointments table
-    await connection.execute(`
+    await connection.query(`
       CREATE TABLE IF NOT EXISTS appointments (
         id INT AUTO_INCREMENT PRIMARY KEY,
         user_id INT NOT NULL,
@@ -68,10 +106,12 @@ async function initializeTables() {
     `);
 
     console.log('✅ Database tables initialized successfully');
-    connection.release();
+    
   } catch (error) {
     console.error('❌ Error initializing database tables:', error.message);
     throw error;
+  } finally {
+    if (connection) connection.release();
   }
 }
 

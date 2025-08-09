@@ -1,6 +1,6 @@
 const express = require('express');
 const axios = require('axios');
-const Appointment = require('../models/Appointment');
+const { query } = require('../config/database'); // Use your database helper
 const { authenticateToken } = require('../middleware/auth');
 
 const router = express.Router();
@@ -17,7 +17,7 @@ router.post('/webhook', async (req, res) => {
       conversation_data 
     } = req.body;
 
-    console.log('Vapi webhook received:', { type, call?.id, user_id });
+    console.log('Vapi webhook received:', { type, callId: call?.id, user_id});
 
     // Handle different webhook types
     switch (type) {
@@ -46,7 +46,7 @@ router.post('/webhook', async (req, res) => {
         console.log('Unknown webhook type:', type);
     }
 
-    // Send data to n8n webhook
+    // Send data to n8n webhook (using your specific URL)
     if (process.env.N8N_WEBHOOK_URL) {
       await sendToN8N({
         type,
@@ -87,9 +87,7 @@ router.post('/start-call', authenticateToken, async (req, res) => {
 
     // Create Vapi call
     const vapiResponse = await axios.post('https://api.vapi.ai/call', {
-      assistant: {
-        id: process.env.VAPI_ASSISTANT_ID
-      },
+      assistantId: process.env.VAPI_ASSISTANT_ID, // Corrected from previous error
       phoneNumber,
       metadata: {
         user_id: req.user.id,
@@ -106,10 +104,7 @@ router.post('/start-call', authenticateToken, async (req, res) => {
     res.status(200).json({
       success: true,
       message: 'Call started successfully',
-      data: {
-        call_id: vapiResponse.data.id,
-        status: vapiResponse.data.status
-      }
+      data: vapiResponse.data
     });
 
   } catch (error) {
@@ -133,9 +128,7 @@ router.post('/start-web-call', authenticateToken, async (req, res) => {
 
     // Create Vapi web call
     const vapiResponse = await axios.post('https://api.vapi.ai/call/web', {
-      assistant: {
-        id: process.env.VAPI_ASSISTANT_ID
-      },
+      assistantId: process.env.VAPI_ASSISTANT_ID, // Corrected from previous error
       metadata: {
         user_id: req.user.id,
         user_name: req.user.name,
@@ -151,11 +144,7 @@ router.post('/start-web-call', authenticateToken, async (req, res) => {
     res.status(200).json({
       success: true,
       message: 'Web call started successfully',
-      data: {
-        call_id: vapiResponse.data.id,
-        web_call_url: vapiResponse.data.webCallUrl,
-        status: vapiResponse.data.status
-      }
+      data: vapiResponse.data
     });
 
   } catch (error) {
@@ -199,7 +188,7 @@ router.get('/call/:callId', authenticateToken, async (req, res) => {
   }
 });
 
-// Process conversation data and create appointment
+// Process conversation data and create appointment (FIXED - using raw SQL)
 async function processConversationData(conversationData, userId) {
   try {
     // Extract appointment details from conversation data
@@ -213,21 +202,22 @@ async function processConversationData(conversationData, userId) {
 
     // Create appointment if we have the required data
     if (appointment_date && doctor_name && department) {
-      const appointment = await Appointment.create({
-        user_id: userId,
-        conversation_data: {
-          transcript,
-          ...conversationData
-        },
-        appointment_date: new Date(appointment_date),
-        doctor_name,
-        department,
-        status: 'pending',
-        notes: notes || transcript
-      });
+      const result = await query(
+        `INSERT INTO appointments (user_id, conversation_data, appointment_date, doctor_name, department, status, notes) 
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+          userId,
+          JSON.stringify({ transcript, ...conversationData }),
+          new Date(appointment_date),
+          doctor_name,
+          department,
+          'pending',
+          notes || transcript
+        ]
+      );
 
-      console.log('Appointment created from conversation:', appointment.id);
-      return appointment;
+      console.log('Appointment created from conversation:', result.insertId);
+      return { id: result.insertId, ...conversationData };
     } else {
       console.log('Insufficient data to create appointment:', conversationData);
     }
@@ -237,10 +227,12 @@ async function processConversationData(conversationData, userId) {
   }
 }
 
-// Send data to n8n webhook
+// Send data to n8n webhook (UPDATED with your specific URL)
 async function sendToN8N(data) {
   try {
-    const response = await axios.post(process.env.N8N_WEBHOOK_URL, data, {
+    const webhookUrl = 'https://jerrick456.app.n8n.cloud/webhook/d343037f-da8f-4c7a-9733-903cf904bd04';
+    
+    const response = await axios.post(webhookUrl, data, {
       headers: {
         'Content-Type': 'application/json'
       },
@@ -258,13 +250,6 @@ async function sendToN8N(data) {
 // Test n8n webhook connection
 router.post('/test-n8n', authenticateToken, async (req, res) => {
   try {
-    if (!process.env.N8N_WEBHOOK_URL) {
-      return res.status(500).json({
-        success: false,
-        message: 'n8n webhook URL not configured'
-      });
-    }
-
     const testData = {
       type: 'test',
       user_id: req.user.id,
