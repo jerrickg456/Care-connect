@@ -4,6 +4,7 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 require('dotenv').config();
 
+const { testConnection, initializeTables } = require('./config/database');
 const authRoutes = require('./routes/auth');
 const appointmentRoutes = require('./routes/appointments');
 const voiceRoutes = require('./routes/voice');
@@ -65,8 +66,35 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Start server
-app.listen(PORT, () => {
-  console.log(`🏥 Hospital AI Voice Agent Backend running on port ${PORT}`);
-  console.log(`🌐 Health check: http://localhost:${PORT}/health`);
-});
+// Initialize database and start server
+async function startServer() {
+  try {
+    // Test database connection
+    console.log('🔄 Testing database connection...');
+    const isConnected = await testConnection();
+    
+    if (!isConnected) {
+      console.error('❌ Database connection failed. Please check your configuration.');
+      process.exit(1);
+    }
+    
+    // Initialize database tables
+    console.log('🔄 Initializing database tables...');
+    await initializeTables();
+    
+    // Start server
+    app.listen(PORT, () => {
+      console.log('✅ Database initialized successfully');
+      console.log(`🏥 Hospital AI Voice Agent Backend running on port ${PORT}`);
+      console.log(`🌐 Health check: http://localhost:${PORT}/health`);
+      console.log(`📚 API Documentation: http://localhost:${PORT}/api`);
+    });
+    
+  } catch (error) {
+    console.error('❌ Failed to start server:', error.message);
+    process.exit(1);
+  }
+}
+
+// Start the application
+startServer();

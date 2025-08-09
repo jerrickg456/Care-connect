@@ -37,13 +37,19 @@ A modern hospital-themed AI voice agent appointment booking system with React fr
 - MySQL (v8 or higher)
 - npm or yarn package manager
 
-### 1. Clone and Install Dependencies
+### 1. Automated Installation (Recommended)
 
 ```bash
-# Clone the repository
-git clone <repository-url>
-cd hospital-ai-voice-agent
+# Make installation script executable
+chmod +x install.sh
 
+# Run automated installation
+./install.sh
+```
+
+### 2. Manual Installation
+
+```bash
 # Install backend dependencies
 cd backend
 npm install
@@ -51,9 +57,18 @@ npm install
 # Install frontend dependencies
 cd ../frontend
 npm install
+cd ..
 ```
 
-### 2. Database Setup
+### 3. Verify Installation
+
+```bash
+# Run setup verification script
+chmod +x test-setup.sh
+./test-setup.sh
+```
+
+### 4. Database Setup
 
 ```sql
 -- Create database
@@ -83,7 +98,7 @@ CREATE TABLE appointments (
 );
 ```
 
-### 3. Environment Variables
+### 5. Environment Variables
 
 Create `.env` file in the backend directory:
 
@@ -107,7 +122,7 @@ VAPI_ASSISTANT_ID=your_vapi_assistant_id
 N8N_WEBHOOK_URL=your_n8n_webhook_url
 ```
 
-### 4. Running the Application
+### 6. Running the Application
 
 ```bash
 # Option 1: Use the automated script (Recommended)
