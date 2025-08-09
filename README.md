@@ -110,11 +110,17 @@ N8N_WEBHOOK_URL=your_n8n_webhook_url
 ### 4. Running the Application
 
 ```bash
-# Start backend server (from backend directory)
+# Option 1: Use the automated script (Recommended)
+chmod +x install.sh
+./install.sh
+./start-dev.sh
+
+# Option 2: Manual startup
+# Terminal 1 - Backend server
 cd backend
 npm start
 
-# Start frontend development server (from frontend directory)
+# Terminal 2 - Frontend development server  
 cd frontend
 npm start
 ```

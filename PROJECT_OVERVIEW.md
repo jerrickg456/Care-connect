@@ -55,7 +55,6 @@ hospital-ai-voice-agent/
 │   ├── tailwind.config.js   # Tailwind CSS configuration
 │   └── postcss.config.js    # PostCSS configuration
 ├── database-setup.sql         # Complete MySQL schema
-├── docker-compose.yml         # Optional Docker setup
 ├── install.sh                # Automated installation script
 ├── README.md                 # Comprehensive setup guide
 ├── replit.md                 # Project documentation
